@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/agentic-x-workflow/workflows/x-workflow/state.schema.json",
+  "title": "X-Workflow Task State",
+  "description": "Machine-readable state for a single X-Workflow task. Source of truth for the Workflow Conductor.",
+  "type": "object",
+  "required": [
+    "taskId",
+    "taskSlug",
+    "threadId",
+    "createdAt",
+    "status",
+    "currentAgent",
+    "nextAgent",
+    "prototypeRequired",
+    "pipeline",
+    "regressions",
+    "history"
+  ],
+  "properties": {
+    "taskId": {
+      "type": "string",
+      "description": "Unique task identifier (usually same as taskSlug)"
+    },
+    "taskSlug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Kebab-case slug used for directory name"
+    },
+    "threadId": {
+      "type": "string",
+      "description": "Cursor chat thread identifier for this task"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "awaiting_human_approval",
+        "awaiting_human_input",
+        "closed",
+        "paused"
+      ]
+    },
+    "currentAgent": {
+      "type": "string",
+      "description": "Agent id currently running or last completed"
+    },
+    "nextAgent": {
+      "type": ["string", "null"],
+      "description": "Next agent to run after approval, or null if closed"
+    },
+    "problemHint": {
+      "type": "string",
+      "description": "Optional one-line hint provided at task start"
+    },
+    "prototypeRequired": {
+      "type": ["boolean", "null"],
+      "description": "Set by Modeler (agent 09); null until decision made"
+    },
+    "prototypeReason": {
+      "type": ["string", "null"]
+    },
+    "selectedIdeaId": {
+      "type": ["integer", "null"],
+      "minimum": 1,
+      "maximum": 5,
+      "description": "Set by Modeler (09); exactly one idea from 08-ideas.md"
+    },
+    "selectedIdeaTitle": {
+      "type": ["string", "null"],
+      "description": "Title of selected idea from 08-ideas.md"
+    },
+    "pipeline": {
+      "type": "array",
+      "minItems": 14,
+      "maxItems": 14,
+      "items": {
+        "$ref": "#/$defs/pipelineEntry"
+      }
+    },
+    "regressions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/regression"
+      }
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/historyEntry"
+      }
+    }
+  },
+  "$defs": {
+    "pipelineEntry": {
+      "type": "object",
+      "required": ["id", "agent", "artifact", "status", "approved"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^(0[1-9]|1[0-4])$",
+          "description": "Two-digit step number 01-14"
+        },
+        "agent": {
+          "type": "string"
+        },
+        "artifact": {
+          "type": "string",
+          "description": "Primary output filename relative to task dir"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "running",
+            "complete",
+            "approved",
+            "skipped",
+            "rejected"
+          ]
+        },
+        "approved": {
+          "type": "boolean"
+        },
+        "approvedAt": {
+          "type": ["string", "null"],
+          "format": "date-time"
+        },
+        "approvedBy": {
+          "type": ["string", "null"]
+        },
+        "type": {
+          "type": "string",
+          "enum": ["agent", "skill"],
+          "default": "agent"
+        },
+        "skipIf": {
+          "type": "string",
+          "description": "Condition expression, e.g. '!prototypeRequired' for conditional steps"
+        }
+      }
+    },
+    "regression": {
+      "type": "object",
+      "required": ["from", "to", "reason", "at"],
+      "properties": {
+        "from": { "type": "string" },
+        "to": { "type": "string" },
+        "reason": { "type": "string" },
+        "at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "historyEntry": {
+      "type": "object",
+      "required": ["at", "agent", "action"],
+      "properties": {
+        "at": { "type": "string", "format": "date-time" },
+        "agent": { "type": "string" },
+        "action": {
+          "type": "string",
+          "enum": [
+            "task_created",
+            "agent_started",
+            "artifact_written",
+            "awaiting_approval",
+            "awaiting_input",
+            "approved",
+            "rejected",
+            "skipped",
+            "regressed",
+            "task_closed"
+          ]
+        },
+        "file": { "type": "string" },
+        "note": { "type": "string" }
+      }
+    }
+  }
+}

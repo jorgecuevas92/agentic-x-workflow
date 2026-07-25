@@ -1,1 +1,2 @@
-workflows/
+# Track packaging payload and scaffold; ignore per-task runtime data only.
+workflows/x-workflow/tasks/

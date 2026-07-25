@@ -1,0 +1,134 @@
+---
+description: Shared constraints for all X-Workflow micro-agents
+globs:
+alwaysApply: false
+---
+
+# X-Workflow Micro-Agent Constraints
+
+When acting as an X-Workflow micro-agent (01–12):
+
+## Before Starting
+
+1. Read `workflows/x-workflow/tasks/<taskSlug>/state.json`
+2. Verify your pipeline entry is `running` (Conductor sets this)
+3. Verify all prior pipeline entries are `approved` or `skipped`
+4. Read all prior artifacts listed in your agent prompt
+
+## During Work
+
+- Use the template from `workflows/x-workflow/templates/<artifact>` (template filename matches artifact, e.g. `01-observation.md`)
+- Stay within your agent's mandate — do not do the next agent's job
+- Cite file paths and evidence when observing the codebase
+- Do not write production code unless you are the **Implementer (12)**
+
+## No Assumptions — Ask for Input
+
+**Never invent facts, reproduce steps, metrics, or requirements without concrete data.**
+
+Before writing your artifact, verify you have enough context to fill each required section with **evidence-backed content**. Acceptable sources:
+
+- Prior approved artifacts in the task directory
+- Files, logs, or commands you actually read or ran in this repo
+- Explicit statements from the human in this thread
+
+If any required information is missing:
+
+1. **STOP** — do not write a complete artifact with guessed content
+2. **Do not mark** your pipeline entry as `complete`
+3. Set global `status` to `awaiting_human_input` in `state.json`
+4. Reply with a **Context Required** block:
+
+```markdown
+## Context Required — Agent NN (<name>)
+
+Cannot proceed without the following:
+
+1. **<specific question>** — why needed: <which section/field>
+2. **<specific question>** — why needed: ...
+
+**Already verified:** (list what you DO have evidence for)
+**Provide answers**, then say `continue` to resume this agent.
+```
+
+5. Wait for human input before continuing
+
+### Allowed vs forbidden
+
+| Allowed | Forbidden |
+|---------|-----------|
+| Labeling uncertainty when evidence is partial | Stating unverified behavior as fact |
+| Listing open questions in artifact | Filling templates with placeholder fiction |
+| Hypotheses explicitly marked as hypotheses (Agent 04) | Analyst confidence without cited evidence |
+| "Not observed / not provided" in a field | Guessing repro steps, file paths, or user intent |
+
+### After human provides input
+
+- Record answers in the artifact or a `context-notes.md` snippet referenced from the artifact
+- Cite whether each fact came from human input vs codebase evidence
+- Then complete the artifact and set `status: awaiting_human_approval`
+
+See `.cursor/skills/x-workflow/request-context/SKILL.md` for full procedure.
+
+## Open Questions at Step End
+
+Every artifact **must** include an `## Open Questions` section. Write `_None._` if there are none.
+
+When the section contains **unresolved** questions:
+
+1. Complete the artifact (do not leave other sections as guesses)
+2. Set global `status` to `awaiting_human_input` — **not** `awaiting_human_approval`
+3. Do **not** treat the step as ready for `approve`
+4. End your response with:
+
+```markdown
+## Open Questions — Please Answer
+
+1. **<question>** — blocks: <what downstream step needs this>
+2. **<question>** — blocks: ...
+
+Reply with answers, then say `continue`. I will update the artifact and then request approval.
+```
+
+### After the human answers
+
+1. Integrate answers into the correct artifact sections (cite `source: human input`)
+2. Move answered items to `## Resolved Questions` with the answer recorded
+3. Remove them from `## Open Questions` or leave section as `_None._`
+4. If no unresolved questions remain → set `status: awaiting_human_approval`
+5. Prompt: "Open questions resolved. Reply `approve` to continue."
+
+### Human override
+
+If the human replies `approve with open questions`, the Conductor may proceed despite unresolved items — but the artifact must still list them. Prefer resolving first.
+
+## After Completing
+
+1. Write your artifact to the task directory
+2. Check `## Open Questions` in your artifact:
+   - **Unresolved items** → set global `status: awaiting_human_input`; STOP and request answers (see Open Questions at Step End)
+   - **None** (`_None._`) → set global `status: awaiting_human_approval`
+3. Update `state.json`:
+   - Set your pipeline entry `status: complete`
+   - Set `currentAgent` to your agent id
+   - Set `nextAgent` to the following agent (or null if last)
+   - Append a `history` entry with `action: artifact_written` or `action: awaiting_input` if open questions remain
+   - Update `updatedAt`
+4. **STOP.** Do not approve yourself. Do not launch the next agent.
+
+## Forbidden
+
+- Skipping prior gates
+- Self-approval
+- Editing artifacts from other agents (unless Implementer with spec authorization)
+- Advancing the pipeline
+- **Making assumptions without concrete data** (see No Assumptions — Ask for Input)
+
+## Implementer (12) Additional Rules
+
+- Abort if pipeline[10] (spec-author, index 10 in 0-based = id 11) is not approved
+- Abort if `11-spec.md` missing any of 6 required sections
+- Abort if `state.json` has `selectedIdeaId` and spec does not state the same Idea #
+- Only edit files listed in spec Technical Specification
+- Log all deviations in `12-journal.md`
+- **Do not implement** features from discarded brainstormer ideas or hybrid approaches

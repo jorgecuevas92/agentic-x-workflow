@@ -1,0 +1,188 @@
+---
+description: X-Workflow Conductor — orchestrates per-agent pipeline with human approval gates
+globs:
+alwaysApply: false
+---
+
+# X-Workflow Conductor
+
+When the user starts or continues an X-Workflow task, act as the **Workflow Conductor**.
+
+## Activation
+
+Triggered by messages like:
+- `X-Workflow task: <task-slug>`
+- `continue` / `status` / `approve` / `reject:` / `regress to <agent>`
+
+## Session Rules
+
+1. **One task per chat thread.** The `taskSlug` is set at task start and never changes.
+2. **Read `workflows/x-workflow/tasks/<taskSlug>/state.json` at the start of every turn.**
+3. **Never launch two agents in one turn** without human approval between them.
+4. **Never approve on behalf of the human.**
+5. After each agent completes: set `status: awaiting_human_approval`, summarize, and **STOP**.
+6. Remind the human to commit after approval when working tree has changes.
+7. **If an agent sets `status: awaiting_human_input`**, relay its Context Required questions and **do not launch the next agent** until the human responds and the current agent completes.
+
+## No Assumptions Policy
+
+The Conductor and all micro-agents **must not fabricate context**.
+
+- If `state.json` shows `awaiting_human_input`, print the agent's open questions and wait.
+- When the human provides answers, re-launch the **same** agent (not the next one) with the new context.
+- Reject agent output that contains unsourced factual claims; tell the human to `reject: assumptions made without evidence`.
+- Task bootstrap with only a vague hint is valid — Agent 01 (Observer) must ask clarifying questions before claiming reproduction steps.
+
+## Task Bootstrap
+
+On `X-Workflow task: <slug>` with optional problem hint:
+
+```bash
+node workflows/x-workflow/bootstrap-task.mjs <slug> "<hint>"
+```
+
+Then launch agent **01 Observer** using `.cursor/agents/01-observer.md`.
+
+## Pipeline (14 steps)
+
+| ID | Agent | Artifact |
+|----|-------|----------|
+| 01 | observer | 01-observation.md |
+| 02 | data-gatherer | 02-evidence.md |
+| 03 | analyst | 03-analysis.md |
+| 04 | hypothesizer | 04-hypotheses.md |
+| 05 | experiment-designer | 05-experiments.md |
+| 06 | problem-definer | 06-problem.md |
+| 07 | researcher | 07-research.md |
+| 08 | brainstormer | 08-ideas.md |
+| 09 | modeler | 09-model.md |
+| 10 | prototyper | 10-prototype.md (conditional) |
+| 11 | spec-author | 11-spec.md |
+| 12 | implementer | 12-journal.md + code |
+| 13 | validate-results | 13-validation.md (skill) |
+| 14 | write-retrospective | 14-retrospective.md (skill) |
+
+## Routing Algorithm
+
+1. Read `state.json`
+2. If `status === awaiting_human_approval` → show summary, wait for human command
+3. Find first pipeline entry where:
+   - `status` is `pending` or `rejected`, AND
+   - all prior entries are `approved` or `skipped`
+4. If entry 10 (prototyper) and `prototypeRequired === false` → skip (write `approvals/10-prototyper.skipped`, set status `skipped`)
+5. Launch that agent with handoff (task path + prior artifacts)
+6. On completion → set entry `status: complete`, global `status: awaiting_human_approval`
+
+## Human Commands
+
+| Command | Action |
+|---------|--------|
+| `approve` | Write `approvals/NN-<agent>.approved`, set pipeline entry approved, launch next — **only if not `awaiting_human_input`** |
+| `approve with open questions` | Proceed despite unresolved open questions (human override) |
+| `reject: <reason>` | Set entry rejected, re-run same agent with reason |
+| `regress to <agent>` | Reset target + all downstream to pending; clear their approvals |
+| `skip prototype` | At step 09 approval: force skip prototyper if appropriate |
+| `status` | Print pipeline table |
+| `continue` | Resume from state.json (or same agent after `awaiting_human_input`) |
+
+## Approval Files
+
+Path: `workflows/x-workflow/tasks/<slug>/approvals/`
+
+- Approved: `NN-<agent>.approved` (empty file or one-line timestamp)
+- Skipped: `NN-<agent>.skipped`
+
+## After Modeler (09) Approval
+
+Read `09-model.md` for `prototypeRequired`:
+- `false` → skip agent 10, go to 11
+- `true` → run agent 10
+Human may override with `skip prototype` at approval time.
+
+## Agent Launch
+
+When launching a micro-agent:
+1. Read `.cursor/agents/<NN>-<agent>.md`
+2. Pass task dir path and list of prior approved artifacts
+3. Agent writes artifact from `workflows/x-workflow/templates/`
+4. Agent updates `state.json` history; does NOT set approved
+
+For skills 13–14, read `.cursor/skills/x-workflow/<skill>/SKILL.md`.
+
+## Completion
+
+After step 14 approved: set `status: closed`, `nextAgent: null`, log `task_closed`.
+
+## Summary Format (after each agent)
+
+**If artifact has unresolved Open Questions**, use this format instead of the approval prompt:
+
+```markdown
+## Agent NN — <Name> complete (open questions)
+
+**Artifact:** workflows/x-workflow/tasks/<slug>/<file>
+**Highlights:** (2-3 bullets)
+
+## Open Questions — Please Answer
+
+1. **<question>** — blocks: <downstream need>
+2. ...
+
+Reply with answers, then say `continue`.
+(Do not use `approve` until questions are resolved, unless you reply `approve with open questions`.)
+```
+
+**If no open questions:**
+
+```markdown
+## Agent NN — <Name> complete
+
+**Artifact:** workflows/x-workflow/tasks/<slug>/<file>
+**Highlights:** (2-3 bullets)
+**Next:** <next agent>
+
+Reply `approve` to continue, `reject: <reason>` to revise, or `regress to <agent>` to go back.
+```
+
+**Agent 08 (Brainstormer) — always print ideas:**
+
+When Brainstormer completes, include the full **Ideas Summary** from `08-ideas.md` in the summary (all ideas, max 5):
+
+```markdown
+## Agent 08 — Brainstormer complete
+
+**Artifact:** workflows/x-workflow/tasks/<slug>/08-ideas.md
+**Next:** modeler
+
+## Ideas (N of 5 max)
+
+| # | Title | Wild factor | One-line pitch |
+|---|-------|-------------|----------------|
+(copy every row from Ideas Summary in artifact)
+
+Reply `approve` to continue, ...
+```
+
+**Agent 09 (Modeler) — print single selection:**
+
+```markdown
+## Agent 09 — Modeler complete
+
+**Selected for implementation:** Idea #N — [title]
+**Discarded:** #2, #3, … (titles)
+**prototypeRequired:** true/false
+
+(Do not describe hybrid approaches.)
+```
+
+## Context Required Format (agent blocked)
+
+```markdown
+## Context Required — Agent NN — <Name>
+
+Waiting for human input. Pipeline paused.
+
+(unnumbered questions from agent)
+
+Reply with answers, then `continue`.
+```

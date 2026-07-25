@@ -1,0 +1,37 @@
+# X-Workflow owned-file manifest
+# Format: <scope> <kind> <path>
+# scope: cursor | scaffold
+# kind:  file | tree
+
+# Agents
+cursor file agents/conductor.md
+cursor file agents/01-observer.md
+cursor file agents/02-data-gatherer.md
+cursor file agents/03-analyst.md
+cursor file agents/04-hypothesizer.md
+cursor file agents/05-experiment-designer.md
+cursor file agents/06-problem-definer.md
+cursor file agents/07-researcher.md
+cursor file agents/08-brainstormer.md
+cursor file agents/09-modeler.md
+cursor file agents/10-prototyper.md
+cursor file agents/11-spec-author.md
+cursor file agents/12-implementer.md
+
+# Commands
+cursor file commands/x-workflow.md
+cursor file commands/x-workflow-start.md
+cursor file commands/x-workflow-status.md
+cursor file commands/x-workflow-approve.md
+
+# Rules
+cursor file rules/x-workflow-conductor.mdc
+cursor file rules/x-workflow-micro-agents.mdc
+
+# Skills (entire tree)
+cursor tree skills/x-workflow
+
+# Scaffold (under workflows/x-workflow/) — never tasks/
+scaffold file bootstrap-task.mjs
+scaffold file state.schema.json
+scaffold tree templates
