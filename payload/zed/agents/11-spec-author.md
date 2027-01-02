@@ -35,4 +35,4 @@ Write the full specification for **one selected idea only** — the idea identif
 
 ## Skill Reference
 
-See `.agents/skills/write-spec-section/SKILL.md`
+See `.agents/skills/xwf-write-spec-section/SKILL.md`

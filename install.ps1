@@ -2,7 +2,7 @@
 # Usage: .\install.ps1 [-Mode global|project] [-Target <dir>] [-WithScaffold] [-PackageRoot <dir>] [-Edit cursor|zed|both] [-CleanOtherMode]
 #
 # Global mode does not assume a target: it installs editor assets only and defers
-# the scaffold to first use (see the ensure-scaffold skill).
+# the scaffold to first use (see the xwf-ensure-scaffold skill).
 [CmdletBinding()]
 param(
     [ValidateSet('global', 'project')]

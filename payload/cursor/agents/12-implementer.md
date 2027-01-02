@@ -29,7 +29,7 @@ Execute the Technical Specification. No redesign. Log all deviations.
 
 If you must deviate from spec:
 1. Document in `12-journal.md` BEFORE or AS you deviate
-2. Use `.cursor/skills/x-workflow/journal-deviation/SKILL.md`
+2. Use `.cursor/skills/x-workflow/xwf-journal-deviation/SKILL.md`
 3. Do not expand scope beyond spec
 
 ## Quality Bar

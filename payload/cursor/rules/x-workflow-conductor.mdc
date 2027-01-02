@@ -35,7 +35,7 @@ The Conductor and all micro-agents **must not fabricate context**.
 
 ## Scaffold Readiness (run first)
 
-Before bootstrapping or continuing a task, confirm the scaffold exists in the **current project** — a global install places skills only, not the scaffold. Use the `ensure-scaffold` skill.
+Before bootstrapping or continuing a task, confirm the scaffold exists in the **current project** — a global install places skills only, not the scaffold. Use the `xwf-ensure-scaffold` skill.
 
 Ready means all of: `workflows/x-workflow/templates/`, `bootstrap-task.sh` (or `.ps1`), and `state.schema.json`. If any is missing, ask the human to install the scaffold for this project (`sh <repo>/install.sh --mode project --target .`) and stop. Never fabricate template files.
 
@@ -73,8 +73,8 @@ Then launch agent **01 Observer** using `.cursor/agents/01-observer.md`.
 | 10 | prototyper | 10-prototype.md (conditional) |
 | 11 | spec-author | 11-spec.md |
 | 12 | implementer | 12-journal.md + code |
-| 13 | validate-results | 13-validation.md (skill) |
-| 14 | write-retrospective | 14-retrospective.md (skill) |
+| 13 | xwf-validate-results | 13-validation.md (skill) |
+| 14 | xwf-write-retrospective | 14-retrospective.md (skill) |
 
 ## Routing Algorithm
 

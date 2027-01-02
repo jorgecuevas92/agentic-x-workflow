@@ -35,4 +35,4 @@ Write the full specification for **one selected idea only** — the idea identif
 
 ## Skill Reference
 
-See `.cursor/skills/x-workflow/write-spec-section/SKILL.md`
+See `.cursor/skills/x-workflow/xwf-write-spec-section/SKILL.md`

@@ -24,4 +24,4 @@ Design falsifiable experiments with clear pass criteria. These will be re-run in
 
 ## Skill Reference
 
-See `.agents/skills/design-experiment/SKILL.md` for checklist.
+See `.agents/skills/xwf-design-experiment/SKILL.md` for checklist.

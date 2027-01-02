@@ -82,7 +82,7 @@ Owned files are listed in `payload/manifest.txt`. Reinstall cleans **only** thos
 
 A **global** install places skills only. It does not write `workflows/x-workflow/`, because no project was named at install time — and running the installer from this repo would otherwise dump a scaffold into the packaging repo.
 
-Instead, the `ensure-scaffold` skill runs before any workflow step:
+Instead, the `xwf-ensure-scaffold` skill runs before any workflow step:
 
 1. It checks the **current working directory** for `workflows/x-workflow/templates/`, `bootstrap-task.sh` (or `.ps1`), and `state.schema.json`.
 2. If all are present, the workflow proceeds normally.
@@ -104,6 +104,28 @@ The Zed payload (`payload/zed/`) differs from the Cursor payload in two ways:
 Every Zed `SKILL.md` carries YAML frontmatter with `name` and `description`; without it Zed will not register the skill. If you add or rename a skill under `payload/zed/skills/`, keep the directory name identical to the frontmatter `name` and add a matching `zed file …` line to the manifest.
 
 Zed discovers new skills on the **next conversation** — no reload or restart needed. Cursor requires a reload.
+
+## Invoking the workflow in Zed
+
+Zed has no separate custom-command mechanism for skills: the only invocation surfaces are the **slash menu** (`/`) and **@-mention**. Two skills therefore act as the workflow's command entry points, mirroring Cursor's `x-workflow` / `x-workflow-start`:
+
+| Slash command | Equivalent Cursor command | Purpose |
+|---------------|---------------------------|---------|
+| `/xwf-start <task-slug> [hint]` | `x-workflow-start` | Start a new task — bootstrap the dir and run Agent 01 |
+| `/xwf-workflow <command>` | `x-workflow` | Drive an existing task — `status`, `continue`, `approve`, `reject:`, `regress to` |
+
+Both carry `disable-model-invocation: true`, so the agent will never pick them up on its own; they run only when you invoke them.
+
+**Every skill is prefixed `xwf-`**, so the whole pack sorts together and is easy to spot in the `/` menu:
+
+```
+/xwf-start              /xwf-workflow            /xwf-ensure-scaffold
+/xwf-identify-stage     /xwf-handoff-artifact   /xwf-request-context
+/xwf-design-experiment  /xwf-journal-deviation   /xwf-validate-results
+/xwf-write-spec-section /xwf-write-retrospective
+```
+
+In Cursor, the skills keep their existing `x-workflow` slash command; the `xwf-` prefix is cosmetic there and applies to skill names only.
 
 ## Mode switch / orphans
 

@@ -34,7 +34,7 @@ When launching or reviewing agent work:
 
 ## Starting a Task
 
-First run the `ensure-scaffold` skill: confirm `workflows/x-workflow/templates/`, `bootstrap-task.sh` (or `.ps1`), and `state.schema.json` exist in the current project. A global install places skills only — if the scaffold is missing, ask the human to install it for this project and stop.
+First run the `xwf-ensure-scaffold` skill: confirm `workflows/x-workflow/templates/`, `bootstrap-task.sh` (or `.ps1`), and `state.schema.json` exist in the current project. A global install places skills only — if the scaffold is missing, ask the human to install it for this project and stop.
 
 User message format:
 ```

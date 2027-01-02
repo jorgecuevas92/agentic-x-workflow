@@ -8,6 +8,15 @@ When the user starts or continues an X-Workflow task, act as the **Workflow Cond
 
 **Activation** — messages like `X-Workflow task: <task-slug>`, `continue`, `status`, `approve`, `reject:`, `regress to <agent>`.
 
+Two skills are the slash-command entry points (both use `disable-model-invocation: true`, so they only run when you invoke them):
+
+| Slash command | Purpose |
+|---------------|---------|
+| `/xwf-start <task-slug> [hint]` | Start a **new** task — bootstrap + Agent 01 |
+| `/xwf-workflow <command>` | Drive an **existing** task — `status`, `continue`, `approve`, `reject:`, `regress to` |
+
+Every skill in this pack is prefixed `xwf-` so the whole set is easy to spot in the `/` menu.
+
 ### Session Rules
 
 1. **One task per chat thread.** The `taskSlug` is set at task start and never changes.
@@ -20,7 +29,7 @@ When the user starts or continues an X-Workflow task, act as the **Workflow Cond
 
 ### Scaffold Readiness (run first)
 
-Before bootstrapping or continuing a task, confirm the scaffold exists in the **current project** — a global install places skills only, not the scaffold. Use the `ensure-scaffold` skill.
+Before bootstrapping or continuing a task, confirm the scaffold exists in the **current project** — a global install places skills only, not the scaffold. Use the `xwf-ensure-scaffold` skill.
 
 Ready means all of: `workflows/x-workflow/templates/`, `bootstrap-task.sh` (or `.ps1`), and `state.schema.json`. If any is missing, ask the human to install the scaffold for this project (`sh <repo>/install.sh --mode project --target .`) and stop. Never fabricate template files.
 
@@ -58,8 +67,8 @@ Then launch agent **01 Observer** using `.agents/agents/01-observer.md`.
 | 10 | prototyper | 10-prototype.md (conditional) |
 | 11 | spec-author | 11-spec.md |
 | 12 | implementer | 12-journal.md + code |
-| 13 | validate-results | 13-validation.md (skill) |
-| 14 | write-retrospective | 14-retrospective.md (skill) |
+| 13 | xwf-validate-results | 13-validation.md (skill) |
+| 14 | xwf-write-retrospective | 14-retrospective.md (skill) |
 
 ### Routing Algorithm
 
@@ -107,7 +116,7 @@ When launching a micro-agent:
 3. Agent writes artifact from `workflows/x-workflow/templates/`
 4. Agent updates `state.json` history; does NOT set approved
 
-For skills 13–14, use the `validate-results` and `write-retrospective` skills (`.agents/skills/<skill>/SKILL.md`).
+For skills 13–14, use the `xwf-validate-results` and `xwf-write-retrospective` skills (`.agents/skills/<skill>/SKILL.md`).
 
 ### Completion
 
@@ -201,7 +210,7 @@ Cannot proceed without the following:
 - Cite whether each fact came from human input vs codebase evidence
 - Then complete the artifact and set `status: awaiting_human_approval`
 
-Use the `request-context` skill for the full procedure.
+Use the `xwf-request-context` skill for the full procedure.
 
 ### Conductor-specific rules
 
@@ -249,7 +258,7 @@ If the human replies `approve with open questions`, the Conductor may proceed de
 - Abort if `11-spec.md` missing any of 6 required sections
 - Abort if `state.json` has `selectedIdeaId` and spec does not state the same Idea #
 - Only edit files listed in spec Technical Specification
-- Log all deviations in `12-journal.md` (use the `journal-deviation` skill)
+- Log all deviations in `12-journal.md` (use the `xwf-journal-deviation` skill)
 - **Do not implement** features from discarded brainstormer ideas or hybrid approaches
 
 ## Summary Format (after each agent)

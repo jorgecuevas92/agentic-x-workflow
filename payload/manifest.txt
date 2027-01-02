@@ -3,7 +3,7 @@
 # scope: cursor | zed | scaffold
 #
 # Note: in global mode the installer does NOT write the scaffold (no target is
-# assumed). The ensure-scaffold skill detects a missing scaffold at first use and
+# assumed). The xwf-ensure-scaffold skill detects a missing scaffold at first use and
 # asks for it. Pass --with-scaffold to install one eagerly instead.
 # kind:  file | tree
 
