@@ -86,13 +86,18 @@ Instead, the `xwf-ensure-scaffold` skill runs before any workflow step:
 
 1. It checks the **current working directory** for `workflows/x-workflow/templates/`, `bootstrap-task.sh` (or `.ps1`), and `state.schema.json`.
 2. If all are present, the workflow proceeds normally.
-3. If any is missing, it asks you to install the scaffold for that project rather than fabricating templates:
+3. If any is missing, it **creates the scaffold itself** by copying the payload bundled inside its own skill directory — no installer run, no fabricating templates, no action from you:
 
 ```sh
-sh /path/to/agentic-x-workflow/install.sh --mode project --target .
+mkdir -p workflows/x-workflow
+cp -R ~/.agents/skills/xwf-ensure-scaffold/scaffold/. workflows/x-workflow/
 ```
 
-To skip this and place a scaffold eagerly at install time, pass `--with-scaffold` with a `--target`, or use project mode.
+It then re-verifies and continues. It never touches an existing `workflows/x-workflow/tasks/`.
+
+The scaffold therefore ships twice: at `payload/workflows/x-workflow/` for the installer, and inside `xwf-ensure-scaffold/scaffold/` for first-use creation. **Keep the two in sync** when you edit templates or bootstrap scripts.
+
+To place a scaffold eagerly at install time instead, pass `--with-scaffold` with a `--target`, or use project mode.
 
 ## Zed layout notes
 

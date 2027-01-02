@@ -14,11 +14,7 @@ Invoke as `/xwf-start <task-slug> [optional problem hint]`.
 
 Resolve paths against the **current working directory**, not this skill's location. A global install places skills only, so the scaffold may be absent here.
 
-Run the `xwf-ensure-scaffold` skill first. If the scaffold is missing, stop and ask the human to install it for this project:
-
-```sh
-sh <path-to-agentic-x-workflow>/install.sh --mode project --target .
-```
+Run the `xwf-ensure-scaffold` skill first. It creates the scaffold itself by copying the payload that ships inside its own directory — no installer run and no action from you is needed. Only if that payload is missing does it fall back to asking the human.
 
 Never fabricate template files. Never treat the packaging repo as the target when you are already inside it.
 

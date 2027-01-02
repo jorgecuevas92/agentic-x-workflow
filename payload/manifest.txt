@@ -3,8 +3,9 @@
 # scope: cursor | zed | scaffold
 #
 # Note: in global mode the installer does NOT write the scaffold (no target is
-# assumed). The xwf-ensure-scaffold skill detects a missing scaffold at first use and
-# asks for it. Pass --with-scaffold to install one eagerly instead.
+# assumed). The xwf-ensure-scaffold skill creates it on first use by copying the
+# payload bundled inside its own directory. Pass --with-scaffold to install one
+# eagerly at install time instead.
 # kind:  file | tree
 
 # Agents
@@ -57,7 +58,8 @@ zed file commands/x-workflow-start.md
 zed file commands/x-workflow-status.md
 zed file commands/x-workflow-approve.md
 
-# Zed skills (entire flat tree — each dir name must equal the SKILL.md frontmatter name)
+# Zed skills (entire flat tree — each dir name must equal the SKILL.md frontmatter name).
+# The xwf-ensure-scaffold skill carries a bundled scaffold/ payload for first use.
 zed tree skills
 
 # Scaffold (under workflows/x-workflow/) — never tasks/

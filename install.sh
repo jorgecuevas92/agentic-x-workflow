@@ -11,6 +11,7 @@ usage() {
   printf '%s\n' "  --target <dir>          Project directory (default: cwd in project mode)" >&2
   printf '%s\n' "                          In global mode it is optional; omit it and the scaffold" >&2
   printf '%s\n' "                          is created on first use by the workflow itself." >&2
+  printf '%s\n' "                          (xwf-ensure-scaffold copies its bundled payload.)" >&2
   printf '%s\n' "  --with-scaffold         Global mode: also install scaffold into target" >&2
   printf '%s\n' "  --package-root <dir>    Packaging repo root (default: this script's directory)" >&2
   printf '%s\n' "  --editors cursor|zed|both Targets to install (default: cursor)" >&2
@@ -150,7 +151,8 @@ if [ "$WANT_ZED" -eq 1 ]; then
 fi
 
 # Scaffold is installed only when a target is known. In global mode without
-# --target it is deferred to first use (see the scaffold-on-first-use skill).
+# --target it is deferred to first use, where the xwf-ensure-scaffold skill
+# creates it by copying the payload bundled inside its own directory.
 INSTALL_SCAFFOLD=0
 if [ "$MODE" = project ]; then
   INSTALL_SCAFFOLD=1

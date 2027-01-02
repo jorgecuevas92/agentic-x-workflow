@@ -2,7 +2,8 @@
 # Usage: .\install.ps1 [-Mode global|project] [-Target <dir>] [-WithScaffold] [-PackageRoot <dir>] [-Edit cursor|zed|both] [-CleanOtherMode]
 #
 # Global mode does not assume a target: it installs editor assets only and defers
-# the scaffold to first use (see the xwf-ensure-scaffold skill).
+# the scaffold to first use, where the xwf-ensure-scaffold skill creates it by
+# copying the payload bundled inside its own directory.
 [CmdletBinding()]
 param(
     [ValidateSet('global', 'project')]
@@ -64,7 +65,7 @@ if ($Mode -eq 'global') {
 }
 
 # Scaffold installs only when a target is known. In global mode without --target
-# it is deferred to first use.
+# it is deferred to first use, where xwf-ensure-scaffold creates it itself.
 $installScaffold = ($Mode -eq 'project') -or ($targetSet -and $WithScaffold)
 $ScaffoldRoot = $(if ($installScaffold) { Join-Path $Target 'workflows\x-workflow' } else { '' })
 $Manifest = Join-Path $PackageRoot 'payload\manifest.txt'

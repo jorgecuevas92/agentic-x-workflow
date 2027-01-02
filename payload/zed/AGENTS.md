@@ -31,7 +31,7 @@ Every skill in this pack is prefixed `xwf-` so the whole set is easy to spot in 
 
 Before bootstrapping or continuing a task, confirm the scaffold exists in the **current project** — a global install places skills only, not the scaffold. Use the `xwf-ensure-scaffold` skill.
 
-Ready means all of: `workflows/x-workflow/templates/`, `bootstrap-task.sh` (or `.ps1`), and `state.schema.json`. If any is missing, ask the human to install the scaffold for this project (`sh <repo>/install.sh --mode project --target .`) and stop. Never fabricate template files.
+Ready means all of: `workflows/x-workflow/templates/`, `bootstrap-task.sh` (or `.ps1`), and `state.schema.json`. If any is missing, **create it yourself** — the `xwf-ensure-scaffold` skill copies the scaffold payload that ships inside its own directory into the current project. Never fabricate template files, and never touch an existing `tasks/`.
 
 ### Task Bootstrap
 
