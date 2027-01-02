@@ -41,7 +41,9 @@ Problem hint: <optional one-liner>
 ```
 
 Actions:
-1. Run `node workflows/x-workflow/bootstrap-task.mjs <slug> "<hint>"`
+1. Bootstrap the task directory:
+   - POSIX: `sh workflows/x-workflow/bootstrap-task.sh <slug> "<hint>"`
+   - Windows: `.\workflows\x-workflow\bootstrap-task.ps1 <slug> "<hint>"`
 2. Launch agent 01 (Observer) by following `.agents/agents/01-observer.md`
 
 ## Approving

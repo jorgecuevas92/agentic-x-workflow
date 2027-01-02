@@ -22,8 +22,16 @@ When the user starts or continues an X-Workflow task, act as the **Workflow Cond
 
 On `X-Workflow task: <slug>` with optional problem hint:
 
-```bash
-node workflows/x-workflow/bootstrap-task.mjs <slug> "<hint>"
+POSIX:
+
+```sh
+sh workflows/x-workflow/bootstrap-task.sh <slug> "<hint>"
+```
+
+Windows:
+
+```powershell
+.\workflows\x-workflow\bootstrap-task.ps1 <slug> "<hint>"
 ```
 
 Then launch agent **01 Observer** using `.agents/agents/01-observer.md`.

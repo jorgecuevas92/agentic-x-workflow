@@ -57,6 +57,8 @@ zed file commands/x-workflow-approve.md
 zed tree skills
 
 # Scaffold (under workflows/x-workflow/) — never tasks/
-scaffold file bootstrap-task.mjs
+# Bootstrap scripts: POSIX sh + PowerShell, no Node.js runtime required.
+scaffold file bootstrap-task.sh
+scaffold file bootstrap-task.ps1
 scaffold file state.schema.json
 scaffold tree templates

@@ -79,7 +79,8 @@ if ($wantZed) {
     if (-not (Test-Path -LiteralPath (Join-Path $PayloadZed 'skills') -PathType Container)) { Die "missing package directory: skills" }
 }
 if (-not (Test-Path -LiteralPath (Join-Path $PayloadScaffold 'templates') -PathType Container)) { Die "missing package directory: templates" }
-if (-not (Test-Path -LiteralPath (Join-Path $PayloadScaffold 'bootstrap-task.mjs') -PathType Leaf)) { Die "missing package file: bootstrap-task.mjs" }
+if (-not (Test-Path -LiteralPath (Join-Path $PayloadScaffold 'bootstrap-task.sh') -PathType Leaf)) { Die "missing package file: bootstrap-task.sh" }
+if (-not (Test-Path -LiteralPath (Join-Path $PayloadScaffold 'bootstrap-task.ps1') -PathType Leaf)) { Die "missing package file: bootstrap-task.ps1" }
 if (-not (Test-Path -LiteralPath (Join-Path $PayloadScaffold 'state.schema.json') -PathType Leaf)) { Die "missing package file: state.schema.json" }
 
 if (-not (Test-Path -LiteralPath $Target -PathType Container)) { Die "target directory missing: $Target" }

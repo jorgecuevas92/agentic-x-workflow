@@ -9,7 +9,7 @@ $ARGUMENTS
 If `$ARGUMENTS` contains a task slug (e.g. `playback-skips-at-140bpm`), treat this as a new task:
 
 1. Parse slug and optional problem hint from the arguments
-2. Run: `node workflows/x-workflow/bootstrap-task.mjs <slug> "<hint>"`
+2. Bootstrap the task dir — POSIX: `sh workflows/x-workflow/bootstrap-task.sh <slug> "<hint>"`, Windows: `.\workflows\x-workflow\bootstrap-task.ps1 <slug> "<hint>"`
 3. Launch **Agent 01 — Observer** (`.agents/agents/01-observer.md`)
 4. Stop after Observer completes and await human `approve`
 

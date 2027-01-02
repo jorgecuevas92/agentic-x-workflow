@@ -37,8 +37,16 @@ The Conductor and all micro-agents **must not fabricate context**.
 
 On `X-Workflow task: <slug>` with optional problem hint:
 
-```bash
-node workflows/x-workflow/bootstrap-task.mjs <slug> "<hint>"
+POSIX:
+
+```sh
+sh workflows/x-workflow/bootstrap-task.sh <slug> "<hint>"
+```
+
+Windows:
+
+```powershell
+.\workflows\x-workflow\bootstrap-task.ps1 <slug> "<hint>"
 ```
 
 Then launch agent **01 Observer** using `.cursor/agents/01-observer.md`.

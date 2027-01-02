@@ -9,7 +9,8 @@ This repository is **private**. Obtain it with SSH `git clone` using a GitHub SS
 - Git with SSH access to this private repository
 - macOS or Linux: a POSIX `/bin/sh` (the installer is `#!/bin/sh`, not bash)
 - Windows: PowerShell
-- Node.js 18+ only if you will run `bootstrap-task.mjs` after install (not required for the installer itself)
+
+**No other runtime dependencies.** The installer and the task bootstrap need only `/bin/sh` + `mkdir`/`date`/`sed` on POSIX, or PowerShell on Windows. Node.js is not required.
 
 ## Editors
 
@@ -75,7 +76,7 @@ Project mode:
 |-------|-------------|--------------|
 | Cursor agents, skills, commands, rules | `$HOME/.cursor` / `%USERPROFILE%\.cursor` | `<target>/.cursor` |
 | Zed agents, skills, commands + `AGENTS.md` | `$HOME/.agents` / `%USERPROFILE%\.agents` | `<target>/.agents` |
-| Workflow scaffold (`bootstrap-task.mjs`, `state.schema.json`, `templates/`) | Always `<target>/workflows/x-workflow/` | Always `<target>/workflows/x-workflow/` |
+| Workflow scaffold (`bootstrap-task.sh`, `bootstrap-task.ps1`, `state.schema.json`, `templates/`) | Always `<target>/workflows/x-workflow/` | Always `<target>/workflows/x-workflow/` |
 
 Owned files are listed in `payload/manifest.txt`. Reinstall cleans **only** those owned paths, then recopies from `payload/`. Unrelated editor files and existing `workflows/x-workflow/tasks/` are left alone.
 
@@ -122,13 +123,22 @@ Same semantics: `-Mode`, `-Target`, `-Edit`, `-PackageRoot`, `-CleanOtherMode`.
 
 1. **Cursor:** reload the editor so agents, skills, commands, and rules are picked up.
    **Zed:** no reload needed — new skills appear in the next conversation. The `AGENTS.md` under `.agents/` carries the Conductor and micro-agent constraints; if you prefer them at the project root, copy or symlink it to `<project>/AGENTS.md`.
-2. From the target project, bootstrap a task (requires Node 18+):
+2. From the target project, bootstrap a task:
 
 ```sh
-node workflows/x-workflow/bootstrap-task.mjs my-task "optional problem hint"
+sh workflows/x-workflow/bootstrap-task.sh my-task "optional problem hint"
 ```
+
+On Windows:
+
+```powershell
+.\workflows\x-workflow\bootstrap-task.ps1 my-task "optional problem hint"
+```
+
+Both create `workflows/x-workflow/tasks/<slug>/state.json` and an empty `approvals/` directory. The slug must be kebab-case (`^[a-z0-9]+(-[a-z0-9]+)*$`); an existing task is never overwritten.
 
 ## Notes
 
 - Interrupted installs are not transactional; re-run the installer to repair.
 - Do not source `install.sh` (`. ./install.sh` / `source`); always run it with `sh ./install.sh` so fish/bash/zsh all work.
+- The two bootstrap scripts produce equivalent `state.json` output. If you migrate an existing task created by the old Node script, nothing changes — the schema and pipeline shape are unchanged.

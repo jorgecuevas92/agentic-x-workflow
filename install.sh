@@ -154,7 +154,8 @@ if [ "$WANT_ZED" -eq 1 ]; then
   [ -d "$PAYLOAD_ZED/skills" ] || die "missing package directory: $PAYLOAD_ZED/skills"
 fi
 [ -d "$PAYLOAD_SCAFFOLD/templates" ] || die "missing package directory: $PAYLOAD_SCAFFOLD/templates"
-[ -f "$PAYLOAD_SCAFFOLD/bootstrap-task.mjs" ] || die "missing package file: $PAYLOAD_SCAFFOLD/bootstrap-task.mjs"
+[ -f "$PAYLOAD_SCAFFOLD/bootstrap-task.sh" ] || die "missing package file: $PAYLOAD_SCAFFOLD/bootstrap-task.sh"
+[ -f "$PAYLOAD_SCAFFOLD/bootstrap-task.ps1" ] || die "missing package file: $PAYLOAD_SCAFFOLD/bootstrap-task.ps1"
 [ -f "$PAYLOAD_SCAFFOLD/state.schema.json" ] || die "missing package file: $PAYLOAD_SCAFFOLD/state.schema.json"
 
 # Writability checks before destructive clean.
