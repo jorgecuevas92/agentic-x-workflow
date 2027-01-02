@@ -8,7 +8,8 @@ usage() {
   printf '%s\n' "  --mode global|project   Cursor install mode (default: global)" >&2
   printf '%s\n' "  --target <dir>          Project directory for scaffold / project .cursor (default: cwd)" >&2
   printf '%s\n' "  --package-root <dir>    Packaging repo root (default: this script's directory)" >&2
-  printf '%s\n' "  --clean-other-mode      Also remove owned Cursor files from the unused root" >&2
+  printf '%s\n' "  --editors cursor|zed|both Targets to install (default: cursor)" >&2
+  printf '%s\n' "  --clean-other-mode      Also remove owned files from the unused root" >&2
   printf '%s\n' "  -h, --help              Show this help" >&2
 }
 
@@ -32,6 +33,7 @@ parent_of() {
 MODE=global
 TARGET=
 PACKAGE_ROOT=
+EDITORS=cursor
 CLEAN_OTHER=0
 
 while [ $# -gt 0 ]; do
@@ -49,6 +51,11 @@ while [ $# -gt 0 ]; do
     --package-root)
       [ $# -ge 2 ] || die "--package-root requires an argument"
       PACKAGE_ROOT=$2
+      shift 2
+      ;;
+    --editors)
+      [ $# -ge 2 ] || die "--editors requires an argument"
+      EDITORS=$2
       shift 2
       ;;
     --clean-other-mode)
@@ -69,6 +76,19 @@ done
 case $MODE in
   global|project) ;;
   *) die "invalid --mode '$MODE' (expected global or project)" ;;
+esac
+
+case $EDITORS in
+  cursor|zed|both) ;;
+  *) die "invalid --editors '$EDITORS' (expected cursor, zed, or both)" ;;
+esac
+
+WANT_CURSOR=0
+WANT_ZED=0
+case $EDITORS in
+  cursor) WANT_CURSOR=1 ;;
+  zed)    WANT_ZED=1 ;;
+  both)   WANT_CURSOR=1; WANT_ZED=1 ;;
 esac
 
 SCRIPT_DIR=$(abs_dir "$(dirname -- "$0")")
@@ -95,19 +115,44 @@ case $MODE in
     ;;
 esac
 
+ZED_ROOT=
+if [ "$WANT_ZED" -eq 1 ]; then
+  case $MODE in
+    global)  ZED_ROOT=$HOME/.agents ;;
+    project) ZED_ROOT=$TARGET/.agents ;;
+  esac
+fi
+OTHER_ZED_ROOT=
+if [ "$WANT_ZED" -eq 1 ]; then
+  case $MODE in
+    global)  OTHER_ZED_ROOT=$TARGET/.agents ;;
+    project) OTHER_ZED_ROOT=$HOME/.agents ;;
+  esac
+fi
+
 SCAFFOLD_ROOT=$TARGET/workflows/x-workflow
 MANIFEST=$PACKAGE_ROOT/payload/manifest.txt
 PAYLOAD_CURSOR=$PACKAGE_ROOT/payload/cursor
+PAYLOAD_ZED=$PACKAGE_ROOT/payload/zed
 PAYLOAD_SCAFFOLD=$PACKAGE_ROOT/payload/workflows/x-workflow
 
 # Validate package layout before any writes.
 [ -f "$MANIFEST" ] || die "missing package file: $MANIFEST"
-[ -d "$PAYLOAD_CURSOR" ] || die "missing package directory: $PAYLOAD_CURSOR"
 [ -d "$PAYLOAD_SCAFFOLD" ] || die "missing package directory: $PAYLOAD_SCAFFOLD"
-[ -d "$PAYLOAD_CURSOR/agents" ] || die "missing package directory: $PAYLOAD_CURSOR/agents"
-[ -d "$PAYLOAD_CURSOR/commands" ] || die "missing package directory: $PAYLOAD_CURSOR/commands"
-[ -d "$PAYLOAD_CURSOR/rules" ] || die "missing package directory: $PAYLOAD_CURSOR/rules"
-[ -d "$PAYLOAD_CURSOR/skills/x-workflow" ] || die "missing package directory: $PAYLOAD_CURSOR/skills/x-workflow"
+if [ "$WANT_CURSOR" -eq 1 ]; then
+  [ -d "$PAYLOAD_CURSOR" ] || die "missing package directory: $PAYLOAD_CURSOR"
+  [ -d "$PAYLOAD_CURSOR/agents" ] || die "missing package directory: $PAYLOAD_CURSOR/agents"
+  [ -d "$PAYLOAD_CURSOR/commands" ] || die "missing package directory: $PAYLOAD_CURSOR/commands"
+  [ -d "$PAYLOAD_CURSOR/rules" ] || die "missing package directory: $PAYLOAD_CURSOR/rules"
+  [ -d "$PAYLOAD_CURSOR/skills/x-workflow" ] || die "missing package directory: $PAYLOAD_CURSOR/skills/x-workflow"
+fi
+if [ "$WANT_ZED" -eq 1 ]; then
+  [ -d "$PAYLOAD_ZED" ] || die "missing package directory: $PAYLOAD_ZED"
+  [ -f "$PAYLOAD_ZED/AGENTS.md" ] || die "missing package file: $PAYLOAD_ZED/AGENTS.md"
+  [ -d "$PAYLOAD_ZED/agents" ] || die "missing package directory: $PAYLOAD_ZED/agents"
+  [ -d "$PAYLOAD_ZED/commands" ] || die "missing package directory: $PAYLOAD_ZED/commands"
+  [ -d "$PAYLOAD_ZED/skills" ] || die "missing package directory: $PAYLOAD_ZED/skills"
+fi
 [ -d "$PAYLOAD_SCAFFOLD/templates" ] || die "missing package directory: $PAYLOAD_SCAFFOLD/templates"
 [ -f "$PAYLOAD_SCAFFOLD/bootstrap-task.mjs" ] || die "missing package file: $PAYLOAD_SCAFFOLD/bootstrap-task.mjs"
 [ -f "$PAYLOAD_SCAFFOLD/state.schema.json" ] || die "missing package file: $PAYLOAD_SCAFFOLD/state.schema.json"
@@ -115,11 +160,21 @@ PAYLOAD_SCAFFOLD=$PACKAGE_ROOT/payload/workflows/x-workflow
 # Writability checks before destructive clean.
 [ -d "$TARGET" ] || die "target directory missing: $TARGET"
 [ -w "$TARGET" ] || die "target directory not writable: $TARGET"
-if [ -e "$CURSOR_ROOT" ]; then
-  [ -w "$CURSOR_ROOT" ] || die "cursor root not writable: $CURSOR_ROOT"
-else
-  _cursor_parent=$(parent_of "$CURSOR_ROOT")
-  [ -w "$_cursor_parent" ] || die "cannot create cursor root under: $_cursor_parent"
+if [ "$WANT_CURSOR" -eq 1 ]; then
+  if [ -e "$CURSOR_ROOT" ]; then
+    [ -w "$CURSOR_ROOT" ] || die "cursor root not writable: $CURSOR_ROOT"
+  else
+    _cursor_parent=$(parent_of "$CURSOR_ROOT")
+    [ -w "$_cursor_parent" ] || die "cannot create cursor root under: $_cursor_parent"
+  fi
+fi
+if [ "$WANT_ZED" -eq 1 ]; then
+  if [ -e "$ZED_ROOT" ]; then
+    [ -w "$ZED_ROOT" ] || die "zed root not writable: $ZED_ROOT"
+  else
+    _zed_parent=$(parent_of "$ZED_ROOT")
+    [ -w "$_zed_parent" ] || die "cannot create zed root under: $_zed_parent"
+  fi
 fi
 
 remove_path() {
@@ -150,56 +205,90 @@ install_tree() {
   cp -R -- "$_src" "$_dest"
 }
 
-clean_cursor_owned() {
-  _root=$1
+# Remove owned paths for one manifest scope under a root.
+clean_scope_owned() {
+  _scope=$1
+  _root=$2
   while IFS=' ' read -r scope kind path; do
     # Skip blanks and comments
     case $scope in
       ''|\#*) continue ;;
     esac
-    [ "$scope" = cursor ] || continue
+    [ "$scope" = "$_scope" ] || continue
     case $kind in
       file|tree) ;;
       *) die "invalid kind in manifest: $kind" ;;
     esac
-    [ -n "$path" ] || die "missing path in manifest cursor record"
+    [ -n "$path" ] || die "missing path in manifest $_scope record"
     remove_path "$kind" "$_root/$path"
   done < "$MANIFEST"
 }
 
 CURSOR_COUNT=0
+ZED_COUNT=0
 SCAFFOLD_COUNT=0
 
-# Optional: clean owned files from the unused Cursor root only.
+# Optional: clean owned files from the unused root only.
 if [ "$CLEAN_OTHER" -eq 1 ]; then
-  if [ -d "$OTHER_CURSOR_ROOT" ]; then
-    clean_cursor_owned "$OTHER_CURSOR_ROOT"
+  if [ "$WANT_CURSOR" -eq 1 ] && [ -d "$OTHER_CURSOR_ROOT" ]; then
+    clean_scope_owned cursor "$OTHER_CURSOR_ROOT"
+  fi
+  if [ "$WANT_ZED" -eq 1 ] && [ -d "$OTHER_ZED_ROOT" ]; then
+    clean_scope_owned zed "$OTHER_ZED_ROOT"
   fi
 fi
 
-# Clean owned Cursor paths at the selected root, then install.
-mkdir -p -- "$CURSOR_ROOT"
-clean_cursor_owned "$CURSOR_ROOT"
+if [ "$WANT_CURSOR" -eq 1 ]; then
+  # Clean owned Cursor paths at the selected root, then install.
+  mkdir -p -- "$CURSOR_ROOT"
+  clean_scope_owned cursor "$CURSOR_ROOT"
 
-while IFS=' ' read -r scope kind path; do
-  case $scope in
-    ''|\#*) continue ;;
-  esac
-  [ "$scope" = cursor ] || continue
-  case $kind in
-    file)
-      install_file "$PAYLOAD_CURSOR/$path" "$CURSOR_ROOT/$path"
-      CURSOR_COUNT=$((CURSOR_COUNT + 1))
-      ;;
-    tree)
-      install_tree "$PAYLOAD_CURSOR/$path" "$CURSOR_ROOT/$path"
-      CURSOR_COUNT=$((CURSOR_COUNT + 1))
-      ;;
-    *)
-      die "invalid kind in manifest: $kind"
-      ;;
-  esac
-done < "$MANIFEST"
+  while IFS=' ' read -r scope kind path; do
+    case $scope in
+      ''|\#*) continue ;;
+    esac
+    [ "$scope" = cursor ] || continue
+    case $kind in
+      file)
+        install_file "$PAYLOAD_CURSOR/$path" "$CURSOR_ROOT/$path"
+        CURSOR_COUNT=$((CURSOR_COUNT + 1))
+        ;;
+      tree)
+        install_tree "$PAYLOAD_CURSOR/$path" "$CURSOR_ROOT/$path"
+        CURSOR_COUNT=$((CURSOR_COUNT + 1))
+        ;;
+      *)
+        die "invalid kind in manifest: $kind"
+        ;;
+    esac
+  done < "$MANIFEST"
+fi
+
+if [ "$WANT_ZED" -eq 1 ]; then
+  # Clean owned Zed paths at the selected root, then install.
+  mkdir -p -- "$ZED_ROOT"
+  clean_scope_owned zed "$ZED_ROOT"
+
+  while IFS=' ' read -r scope kind path; do
+    case $scope in
+      ''|\#*) continue ;;
+    esac
+    [ "$scope" = zed ] || continue
+    case $kind in
+      file)
+        install_file "$PAYLOAD_ZED/$path" "$ZED_ROOT/$path"
+        ZED_COUNT=$((ZED_COUNT + 1))
+        ;;
+      tree)
+        install_tree "$PAYLOAD_ZED/$path" "$ZED_ROOT/$path"
+        ZED_COUNT=$((ZED_COUNT + 1))
+        ;;
+      *)
+        die "invalid kind in manifest: $kind"
+        ;;
+    esac
+  done < "$MANIFEST"
+fi
 
 # Scaffold: clean owned paths then install. Never touch tasks/.
 mkdir -p -- "$SCAFFOLD_ROOT"
@@ -231,12 +320,32 @@ done < "$MANIFEST"
 
 printf '%s\n' "X-Workflow install complete"
 printf '%s\n' "  mode:          $MODE"
-printf '%s\n' "  cursor root:   $CURSOR_ROOT"
+if [ "$WANT_CURSOR" -eq 1 ]; then
+  printf '%s\n' "  cursor root:   $CURSOR_ROOT"
+fi
+if [ "$WANT_ZED" -eq 1 ]; then
+  printf '%s\n' "  zed root:     $ZED_ROOT"
+fi
 printf '%s\n' "  scaffold:      $SCAFFOLD_ROOT"
-printf '%s\n' "  cursor items:  $CURSOR_COUNT"
+if [ "$WANT_CURSOR" -eq 1 ]; then
+  printf '%s\n' "  cursor items:  $CURSOR_COUNT"
+fi
+if [ "$WANT_ZED" -eq 1 ]; then
+  printf '%s\n' "  zed items:    $ZED_COUNT"
+fi
 printf '%s\n' "  scaffold items:$SCAFFOLD_COUNT"
 if [ "$CLEAN_OTHER" -eq 1 ]; then
-  printf '%s\n' "  cleaned other: $OTHER_CURSOR_ROOT (owned files only)"
+  if [ "$WANT_CURSOR" -eq 1 ]; then
+    printf '%s\n' "  cleaned other: $OTHER_CURSOR_ROOT (owned files only)"
+  fi
+  if [ "$WANT_ZED" -eq 1 ]; then
+    printf '%s\n' "  cleaned other: $OTHER_ZED_ROOT (owned files only)"
+  fi
 fi
-printf '%s\n' "Reload Cursor to pick up agents, skills, commands, and rules."
+if [ "$WANT_CURSOR" -eq 1 ]; then
+  printf '%s\n' "Reload Cursor to pick up agents, skills, commands, and rules."
+fi
+if [ "$WANT_ZED" -eq 1 ]; then
+  printf '%s\n' "Zed picks up new skills on the next conversation — no reload needed."
+fi
 exit 0

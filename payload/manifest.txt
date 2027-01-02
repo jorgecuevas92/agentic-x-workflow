@@ -1,6 +1,6 @@
 # X-Workflow owned-file manifest
 # Format: <scope> <kind> <path>
-# scope: cursor | scaffold
+# scope: cursor | zed | scaffold
 # kind:  file | tree
 
 # Agents
@@ -30,6 +30,31 @@ cursor file rules/x-workflow-micro-agents.mdc
 
 # Skills (entire tree)
 cursor tree skills/x-workflow
+
+# Zed agents (rules folded into AGENTS.md; skills are flat, no x-workflow/ level)
+zed file AGENTS.md
+zed file agents/conductor.md
+zed file agents/01-observer.md
+zed file agents/02-data-gatherer.md
+zed file agents/03-analyst.md
+zed file agents/04-hypothesizer.md
+zed file agents/05-experiment-designer.md
+zed file agents/06-problem-definer.md
+zed file agents/07-researcher.md
+zed file agents/08-brainstormer.md
+zed file agents/09-modeler.md
+zed file agents/10-prototyper.md
+zed file agents/11-spec-author.md
+zed file agents/12-implementer.md
+
+# Zed commands (reference docs; Zed has no command mechanism)
+zed file commands/x-workflow.md
+zed file commands/x-workflow-start.md
+zed file commands/x-workflow-status.md
+zed file commands/x-workflow-approve.md
+
+# Zed skills (entire flat tree — each dir name must equal the SKILL.md frontmatter name)
+zed tree skills
 
 # Scaffold (under workflows/x-workflow/) — never tasks/
 scaffold file bootstrap-task.mjs
