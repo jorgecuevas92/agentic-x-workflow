@@ -36,22 +36,20 @@ sh ./install.sh --editors both --mode project --target /path/to/your/project
 
 The documented command below is intended to paste cleanly into **fish**, **bash**, and **zsh**. It invokes the script as a program (`sh ./install.sh`) with flags only — no env-var prefixes and no sourcing.
 
+**Global install needs no `--target`.** You can run it straight from this repo:
+
 ```sh
 git clone git@github.com:<owner>/agentic-x-workflow.git
 cd agentic-x-workflow
-sh ./install.sh --mode global --target /path/to/your/project
+sh ./install.sh --editors zed --mode global
 ```
 
-Project-mode Cursor artifacts (writes `<project>/.cursor` instead of `~/.cursor`):
+This installs skills to `~/.agents/skills/` and deliberately writes **no** scaffold into the packaging repo. The scaffold is created on first use, in whatever project you invoke the workflow from — see [Scaffold on first use](#scaffold-on-first-use).
+
+Project mode (writes `<project>/.cursor` / `<project>/.agents` plus a scaffold):
 
 ```sh
-sh ./install.sh --mode project --target /path/to/your/project
-```
-
-If you already cloned the repo and your shell is inside it, with the target as the current directory:
-
-```sh
-sh ./install.sh --mode global --target .
+sh ./install.sh --editors zed --mode project --target /path/to/your/project
 ```
 
 Verified paste targets: fish, bash, and zsh (script body always runs under `/bin/sh`).
@@ -79,6 +77,22 @@ Project mode:
 | Workflow scaffold (`bootstrap-task.sh`, `bootstrap-task.ps1`, `state.schema.json`, `templates/`) | Always `<target>/workflows/x-workflow/` | Always `<target>/workflows/x-workflow/` |
 
 Owned files are listed in `payload/manifest.txt`. Reinstall cleans **only** those owned paths, then recopies from `payload/`. Unrelated editor files and existing `workflows/x-workflow/tasks/` are left alone.
+
+## Scaffold on first use
+
+A **global** install places skills only. It does not write `workflows/x-workflow/`, because no project was named at install time — and running the installer from this repo would otherwise dump a scaffold into the packaging repo.
+
+Instead, the `ensure-scaffold` skill runs before any workflow step:
+
+1. It checks the **current working directory** for `workflows/x-workflow/templates/`, `bootstrap-task.sh` (or `.ps1`), and `state.schema.json`.
+2. If all are present, the workflow proceeds normally.
+3. If any is missing, it asks you to install the scaffold for that project rather than fabricating templates:
+
+```sh
+sh /path/to/agentic-x-workflow/install.sh --mode project --target .
+```
+
+To skip this and place a scaffold eagerly at install time, pass `--with-scaffold` with a `--target`, or use project mode.
 
 ## Zed layout notes
 
@@ -110,7 +124,8 @@ sh ./install.sh --mode project --target /path/to/your/project --clean-other-mode
 | Flag | Default | Meaning |
 |------|---------|---------|
 | `--mode global\|project` | `global` | Root selection for the selected editor(s) |
-| `--target <dir>` | current working directory | Scaffold destination; also project-mode `.cursor` / `.agents` parent |
+| `--target <dir>` | cwd in project mode; unset in global | Project destination. Optional in global mode — omit it to defer the scaffold |
+| `--with-scaffold` | off | Global mode: also install the scaffold into `--target` |
 | `--editors cursor\|zed\|both` | `cursor` | Which editor targets to install |
 | `--package-root <dir>` | directory containing `install.sh` | Packaging repo root |
 | `--clean-other-mode` | off | Remove owned files from the unused root |

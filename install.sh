@@ -5,8 +5,13 @@ set -eu
 
 usage() {
   printf '%s\n' "Usage: sh ./install.sh [options]" >&2
-  printf '%s\n' "  --mode global|project   Cursor install mode (default: global)" >&2
-  printf '%s\n' "  --target <dir>          Project directory for scaffold / project .cursor (default: cwd)" >&2
+  printf '%s\n' "  --mode global|project   Install mode (default: global)" >&2
+  printf '%s\n' "                          global = editor assets to HOME; no project scaffold" >&2
+  printf '%s\n' "                          project = editor assets + scaffold into target" >&2
+  printf '%s\n' "  --target <dir>          Project directory (default: cwd in project mode)" >&2
+  printf '%s\n' "                          In global mode it is optional; omit it and the scaffold" >&2
+  printf '%s\n' "                          is created on first use by the workflow itself." >&2
+  printf '%s\n' "  --with-scaffold         Global mode: also install scaffold into target" >&2
   printf '%s\n' "  --package-root <dir>    Packaging repo root (default: this script's directory)" >&2
   printf '%s\n' "  --editors cursor|zed|both Targets to install (default: cursor)" >&2
   printf '%s\n' "  --clean-other-mode      Also remove owned files from the unused root" >&2
@@ -32,9 +37,11 @@ parent_of() {
 
 MODE=global
 TARGET=
+TARGET_SET=0
 PACKAGE_ROOT=
 EDITORS=cursor
 CLEAN_OTHER=0
+WITH_SCAFFOLD=0
 
 while [ $# -gt 0 ]; do
   case $1 in
@@ -46,6 +53,7 @@ while [ $# -gt 0 ]; do
     --target)
       [ $# -ge 2 ] || die "--target requires an argument"
       TARGET=$2
+      TARGET_SET=1
       shift 2
       ;;
     --package-root)
@@ -57,6 +65,10 @@ while [ $# -gt 0 ]; do
       [ $# -ge 2 ] || die "--editors requires an argument"
       EDITORS=$2
       shift 2
+      ;;
+    --with-scaffold)
+      WITH_SCAFFOLD=1
+      shift
       ;;
     --clean-other-mode)
       CLEAN_OTHER=1
@@ -98,16 +110,23 @@ else
   PACKAGE_ROOT=$(abs_dir "$PACKAGE_ROOT")
 fi
 
-if [ -z "$TARGET" ]; then
-  TARGET=$(pwd)
-else
+# In global mode the target is optional: the scaffold is created lazily by the
+# workflow on first use, so installing from the packaging repo is safe.
+if [ "$TARGET_SET" -eq 1 ]; then
   TARGET=$(abs_dir "$TARGET")
+else
+  TARGET=
+fi
+
+# Project mode always needs a target; default it to cwd there.
+if [ "$MODE" = project ] && [ -z "$TARGET" ]; then
+  TARGET=$(pwd)
 fi
 
 case $MODE in
   global)
     CURSOR_ROOT=$HOME/.cursor
-    OTHER_CURSOR_ROOT=$TARGET/.cursor
+    if [ -n "$TARGET" ]; then OTHER_CURSOR_ROOT=$TARGET/.cursor; else OTHER_CURSOR_ROOT=; fi
     ;;
   project)
     CURSOR_ROOT=$TARGET/.cursor
@@ -116,21 +135,34 @@ case $MODE in
 esac
 
 ZED_ROOT=
-if [ "$WANT_ZED" -eq 1 ]; then
-  case $MODE in
-    global)  ZED_ROOT=$HOME/.agents ;;
-    project) ZED_ROOT=$TARGET/.agents ;;
-  esac
-fi
 OTHER_ZED_ROOT=
 if [ "$WANT_ZED" -eq 1 ]; then
   case $MODE in
-    global)  OTHER_ZED_ROOT=$TARGET/.agents ;;
-    project) OTHER_ZED_ROOT=$HOME/.agents ;;
+    global)
+      ZED_ROOT=$HOME/.agents
+      if [ -n "$TARGET" ]; then OTHER_ZED_ROOT=$TARGET/.agents; else OTHER_ZED_ROOT=; fi
+      ;;
+    project)
+      ZED_ROOT=$TARGET/.agents
+      OTHER_ZED_ROOT=$HOME/.agents
+      ;;
   esac
 fi
 
-SCAFFOLD_ROOT=$TARGET/workflows/x-workflow
+# Scaffold is installed only when a target is known. In global mode without
+# --target it is deferred to first use (see the scaffold-on-first-use skill).
+INSTALL_SCAFFOLD=0
+if [ "$MODE" = project ]; then
+  INSTALL_SCAFFOLD=1
+elif [ -n "$TARGET" ] && [ "$WITH_SCAFFOLD" -eq 1 ]; then
+  INSTALL_SCAFFOLD=1
+fi
+
+SCAFFOLD_ROOT=
+if [ "$INSTALL_SCAFFOLD" -eq 1 ]; then
+  SCAFFOLD_ROOT=$TARGET/workflows/x-workflow
+fi
+
 MANIFEST=$PACKAGE_ROOT/payload/manifest.txt
 PAYLOAD_CURSOR=$PACKAGE_ROOT/payload/cursor
 PAYLOAD_ZED=$PACKAGE_ROOT/payload/zed
@@ -159,8 +191,10 @@ fi
 [ -f "$PAYLOAD_SCAFFOLD/state.schema.json" ] || die "missing package file: $PAYLOAD_SCAFFOLD/state.schema.json"
 
 # Writability checks before destructive clean.
-[ -d "$TARGET" ] || die "target directory missing: $TARGET"
-[ -w "$TARGET" ] || die "target directory not writable: $TARGET"
+if [ "$INSTALL_SCAFFOLD" -eq 1 ]; then
+  [ -d "$TARGET" ] || die "target directory missing: $TARGET"
+  [ -w "$TARGET" ] || die "target directory not writable: $TARGET"
+fi
 if [ "$WANT_CURSOR" -eq 1 ]; then
   if [ -e "$CURSOR_ROOT" ]; then
     [ -w "$CURSOR_ROOT" ] || die "cursor root not writable: $CURSOR_ROOT"
@@ -292,32 +326,34 @@ if [ "$WANT_ZED" -eq 1 ]; then
 fi
 
 # Scaffold: clean owned paths then install. Never touch tasks/.
-mkdir -p -- "$SCAFFOLD_ROOT"
+if [ "$INSTALL_SCAFFOLD" -eq 1 ]; then
+  mkdir -p -- "$SCAFFOLD_ROOT"
 
-while IFS=' ' read -r scope kind path; do
-  case $scope in
-    ''|\#*) continue ;;
-  esac
-  [ "$scope" = scaffold ] || continue
-  case $path in
-    tasks|tasks/*) die "manifest must not reference tasks/: $path" ;;
-  esac
-  case $kind in
-    file)
-      remove_path file "$SCAFFOLD_ROOT/$path"
-      install_file "$PAYLOAD_SCAFFOLD/$path" "$SCAFFOLD_ROOT/$path"
-      SCAFFOLD_COUNT=$((SCAFFOLD_COUNT + 1))
-      ;;
-    tree)
-      remove_path tree "$SCAFFOLD_ROOT/$path"
-      install_tree "$PAYLOAD_SCAFFOLD/$path" "$SCAFFOLD_ROOT/$path"
-      SCAFFOLD_COUNT=$((SCAFFOLD_COUNT + 1))
-      ;;
-    *)
-      die "invalid kind in manifest: $kind"
-      ;;
-  esac
-done < "$MANIFEST"
+  while IFS=' ' read -r scope kind path; do
+    case $scope in
+      ''|\#*) continue ;;
+    esac
+    [ "$scope" = scaffold ] || continue
+    case $path in
+      tasks|tasks/*) die "manifest must not reference tasks/: $path" ;;
+    esac
+    case $kind in
+      file)
+        remove_path file "$SCAFFOLD_ROOT/$path"
+        install_file "$PAYLOAD_SCAFFOLD/$path" "$SCAFFOLD_ROOT/$path"
+        SCAFFOLD_COUNT=$((SCAFFOLD_COUNT + 1))
+        ;;
+      tree)
+        remove_path tree "$SCAFFOLD_ROOT/$path"
+        install_tree "$PAYLOAD_SCAFFOLD/$path" "$SCAFFOLD_ROOT/$path"
+        SCAFFOLD_COUNT=$((SCAFFOLD_COUNT + 1))
+        ;;
+      *)
+        die "invalid kind in manifest: $kind"
+        ;;
+    esac
+  done < "$MANIFEST"
+fi
 
 printf '%s\n' "X-Workflow install complete"
 printf '%s\n' "  mode:          $MODE"
@@ -327,7 +363,11 @@ fi
 if [ "$WANT_ZED" -eq 1 ]; then
   printf '%s\n' "  zed root:     $ZED_ROOT"
 fi
-printf '%s\n' "  scaffold:      $SCAFFOLD_ROOT"
+if [ "$INSTALL_SCAFFOLD" -eq 1 ]; then
+  printf '%s\n' "  scaffold:      $SCAFFOLD_ROOT"
+else
+  printf '%s\n' "  scaffold:      deferred (created on first use in your project)"
+fi
 if [ "$WANT_CURSOR" -eq 1 ]; then
   printf '%s\n' "  cursor items:  $CURSOR_COUNT"
 fi

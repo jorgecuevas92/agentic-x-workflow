@@ -1,11 +1,16 @@
 # X-Workflow installer — PowerShell
-# Usage: .\install.ps1 [-Mode global|project] [-Target <dir>] [-PackageRoot <dir>] [-Edit cursor|zed|both] [-CleanOtherMode]
+# Usage: .\install.ps1 [-Mode global|project] [-Target <dir>] [-WithScaffold] [-PackageRoot <dir>] [-Edit cursor|zed|both] [-CleanOtherMode]
+#
+# Global mode does not assume a target: it installs editor assets only and defers
+# the scaffold to first use (see the ensure-scaffold skill).
 [CmdletBinding()]
 param(
     [ValidateSet('global', 'project')]
     [string]$Mode = 'global',
 
     [string]$Target = '',
+
+    [switch]$WithScaffold,
 
     [string]$PackageRoot = '',
 
@@ -35,10 +40,11 @@ if ([string]::IsNullOrWhiteSpace($PackageRoot)) {
     $PackageRoot = Resolve-AbsDir $PackageRoot
 }
 
-if ([string]::IsNullOrWhiteSpace($Target)) {
-    $Target = (Get-Location).Path
-} else {
+$targetSet = -not [string]::IsNullOrWhiteSpace($Target)
+if ($targetSet) {
     $Target = Resolve-AbsDir $Target
+} else {
+    $Target = ''
 }
 
 $wantCursor = $Edit -in @('cursor', 'both')
@@ -46,17 +52,21 @@ $wantZed = $Edit -in @('zed', 'both')
 
 if ($Mode -eq 'global') {
     $CursorRoot = Join-Path $env:USERPROFILE '.cursor'
-    $OtherCursorRoot = Join-Path $Target '.cursor'
+    $OtherCursorRoot = $(if ($targetSet) { Join-Path $Target '.cursor' } else { '' })
     $ZedRoot = Join-Path $env:USERPROFILE '.agents'
-    $OtherZedRoot = Join-Path $Target '.agents'
+    $OtherZedRoot = $(if ($targetSet) { Join-Path $Target '.agents' } else { '' })
 } else {
+    if (-not $targetSet) { $Target = (Get-Location).Path; $targetSet = $true }
     $CursorRoot = Join-Path $Target '.cursor'
     $OtherCursorRoot = Join-Path $env:USERPROFILE '.cursor'
     $ZedRoot = Join-Path $Target '.agents'
     $OtherZedRoot = Join-Path $env:USERPROFILE '.agents'
 }
 
-$ScaffoldRoot = Join-Path $Target 'workflows\x-workflow'
+# Scaffold installs only when a target is known. In global mode without --target
+# it is deferred to first use.
+$installScaffold = ($Mode -eq 'project') -or ($targetSet -and $WithScaffold)
+$ScaffoldRoot = $(if ($installScaffold) { Join-Path $Target 'workflows\x-workflow' } else { '' })
 $Manifest = Join-Path $PackageRoot 'payload\manifest.txt'
 $PayloadCursor = Join-Path $PackageRoot 'payload\cursor'
 $PayloadZed = Join-Path $PackageRoot 'payload\zed'
@@ -83,7 +93,9 @@ if (-not (Test-Path -LiteralPath (Join-Path $PayloadScaffold 'bootstrap-task.sh'
 if (-not (Test-Path -LiteralPath (Join-Path $PayloadScaffold 'bootstrap-task.ps1') -PathType Leaf)) { Die "missing package file: bootstrap-task.ps1" }
 if (-not (Test-Path -LiteralPath (Join-Path $PayloadScaffold 'state.schema.json') -PathType Leaf)) { Die "missing package file: state.schema.json" }
 
-if (-not (Test-Path -LiteralPath $Target -PathType Container)) { Die "target directory missing: $Target" }
+if ($installScaffold) {
+    if (-not (Test-Path -LiteralPath $Target -PathType Container)) { Die "target directory missing: $Target" }
+}
 
 function Remove-OwnedPath([string]$Kind, [string]$Dest) {
     if (Test-Path -LiteralPath $Dest) {
@@ -143,10 +155,10 @@ $zedCount = 0
 $scaffoldCount = 0
 
 if ($CleanOtherMode) {
-    if ($wantCursor -and (Test-Path -LiteralPath $OtherCursorRoot -PathType Container)) {
+    if ($wantCursor -and $OtherCursorRoot -and (Test-Path -LiteralPath $OtherCursorRoot -PathType Container)) {
         Clear-Owned 'cursor' $OtherCursorRoot
     }
-    if ($wantZed -and (Test-Path -LiteralPath $OtherZedRoot -PathType Container)) {
+    if ($wantZed -and $OtherZedRoot -and (Test-Path -LiteralPath $OtherZedRoot -PathType Container)) {
         Clear-Owned 'zed' $OtherZedRoot
     }
 }
@@ -193,39 +205,45 @@ if ($wantZed) {
     }
 }
 
-if (-not (Test-Path -LiteralPath $ScaffoldRoot)) {
-    New-Item -ItemType Directory -Path $ScaffoldRoot -Force | Out-Null
-}
+if ($installScaffold) {
+    if (-not (Test-Path -LiteralPath $ScaffoldRoot)) {
+        New-Item -ItemType Directory -Path $ScaffoldRoot -Force | Out-Null
+    }
 
-foreach ($rec in Get-ManifestRecords) {
-    if ($rec.Scope -ne 'scaffold') { continue }
-    if ($rec.Path -eq 'tasks' -or $rec.Path.StartsWith('tasks\')) {
-        Die "manifest must not reference tasks/: $($rec.Path)"
+    foreach ($rec in Get-ManifestRecords) {
+        if ($rec.Scope -ne 'scaffold') { continue }
+        if ($rec.Path -eq 'tasks' -or $rec.Path.StartsWith('tasks\')) {
+            Die "manifest must not reference tasks/: $($rec.Path)"
+        }
+        $src = Join-Path $PayloadScaffold $rec.Path
+        $dest = Join-Path $ScaffoldRoot $rec.Path
+        Remove-OwnedPath $rec.Kind $dest
+        if ($rec.Kind -eq 'file') {
+            Install-OwnedFile $src $dest
+        } elseif ($rec.Kind -eq 'tree') {
+            Install-OwnedTree $src $dest
+        } else {
+            Die "invalid kind in manifest: $($rec.Kind)"
+        }
+        $scaffoldCount++
     }
-    $src = Join-Path $PayloadScaffold $rec.Path
-    $dest = Join-Path $ScaffoldRoot $rec.Path
-    Remove-OwnedPath $rec.Kind $dest
-    if ($rec.Kind -eq 'file') {
-        Install-OwnedFile $src $dest
-    } elseif ($rec.Kind -eq 'tree') {
-        Install-OwnedTree $src $dest
-    } else {
-        Die "invalid kind in manifest: $($rec.Kind)"
-    }
-    $scaffoldCount++
 }
 
 Write-Output 'X-Workflow install complete'
 Write-Output "  mode:          $Mode"
 if ($wantCursor) { Write-Output "  cursor root:   $CursorRoot" }
 if ($wantZed) { Write-Output "  zed root:     $ZedRoot" }
-Write-Output "  scaffold:      $ScaffoldRoot"
+if ($installScaffold) {
+    Write-Output "  scaffold:      $ScaffoldRoot"
+} else {
+    Write-Output '  scaffold:      deferred (created on first use in your project)'
+}
 if ($wantCursor) { Write-Output "  cursor items:  $cursorCount" }
 if ($wantZed) { Write-Output "  zed items:    $zedCount" }
 Write-Output "  scaffold items:$scaffoldCount"
 if ($CleanOtherMode) {
-    if ($wantCursor) { Write-Output "  cleaned other: $OtherCursorRoot (owned files only)" }
-    if ($wantZed) { Write-Output "  cleaned other: $OtherZedRoot (owned files only)" }
+    if ($wantCursor -and $OtherCursorRoot) { Write-Output "  cleaned other: $OtherCursorRoot (owned files only)" }
+    if ($wantZed -and $OtherZedRoot) { Write-Output "  cleaned other: $OtherZedRoot (owned files only)" }
 }
 if ($wantCursor) {
     Write-Output 'Reload Cursor to pick up agents, skills, commands, and rules.'

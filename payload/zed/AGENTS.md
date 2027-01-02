@@ -18,6 +18,12 @@ When the user starts or continues an X-Workflow task, act as the **Workflow Cond
 6. Remind the human to commit after approval when working tree has changes.
 7. **If an agent sets `status: awaiting_human_input`**, relay its Context Required questions and **do not launch the next agent** until the human responds and the current agent completes.
 
+### Scaffold Readiness (run first)
+
+Before bootstrapping or continuing a task, confirm the scaffold exists in the **current project** — a global install places skills only, not the scaffold. Use the `ensure-scaffold` skill.
+
+Ready means all of: `workflows/x-workflow/templates/`, `bootstrap-task.sh` (or `.ps1`), and `state.schema.json`. If any is missing, ask the human to install the scaffold for this project (`sh <repo>/install.sh --mode project --target .`) and stop. Never fabricate template files.
+
 ### Task Bootstrap
 
 On `X-Workflow task: <slug>` with optional problem hint:
